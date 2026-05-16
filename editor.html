@@ -181,6 +181,40 @@
                     </div>
                 </div>
             </div>
+             <!-- 分类评审模块 -->
+            <div class="card">
+                <div class="card-title">🎯 按分类评审</div>
+                <div class="card-content">
+                    <div class="form-row">
+                        <select id="reviewCategorySelect" onchange="loadWorksByCategoryForReview()">
+                            <option value="">请选择分类</option>
+                            <option value="绘画">🎨 绘画</option>
+                            <option value="微课短视频">📹 微课短视频</option>
+                            <option value="心理演讲">🎤 心理演讲</option>
+                            <option value="科普短视频">🔬 科普短视频</option>
+                            <option value="心理情景剧">🎭 心理情景剧</option>
+                            <option value="文明宿舍评比">🏠 文明宿舍评比</option>
+                            <option value="心理委员评优">📊 心理委员评优</option>
+                            <option value="其他">📌 其他</option>
+                        </select>
+                    </div>
+                    <div id="reviewWorksList">请选择一个分类</div>
+                </div>
+            </div>
+            <!-- 分类评审弹窗 -->
+            <div id="reviewModal" class="modal">
+                <div class="modal-content">
+                    <h3>⭐ 分类评审打分</h3>
+                    <div id="reviewWorkInfo"></div>
+                    <input type="text" id="reviewerNameInput" placeholder="评委姓名" style="width:100%; margin-bottom:10px; padding:10px;">
+                    <input type="number" id="reviewScoreInput" placeholder="分数 (0-100)" step="0.1" style="width:100%; margin-bottom:10px; padding:10px;">
+                    <textarea id="reviewCommentInput" placeholder="评语（可选）" rows="2" style="width:100%; margin-bottom:15px; padding:10px;"></textarea>
+                    <div class="form-row" style="margin-top:15px;">
+                        <button onclick="submitCategoryReview()">提交评分</button>
+                        <button onclick="closeReviewModal()">取消</button>
+                    </div>
+                </div>
+            </div>
 
             <!-- 档案库模块 -->
             <div class="card">
@@ -668,7 +702,87 @@ window.deleteAssessment = async (id) => {
             a.click()
             URL.revokeObjectURL(url)
         }
+            // ========== 分类评审函数 ==========
+            async function loadWorksByCategoryForReview() {
+                const category = document.getElementById('reviewCategorySelect').value
+                if (!category) {
+                    document.getElementById('reviewWorksList').innerHTML = '请选择一个分类'
+                    return
+                }
+            
+                const { data, error } = await supabase
+                    .from('competition_works')
+                    .select('*')
+                    .eq('category', category)
+                    .eq('status', 'pending')
+                    .order('created_at', { ascending: false })
+            
+                if (error) return
+            
+                if (!data || data.length === 0) {
+                document.getElementById('reviewWorksList').innerHTML = '<p>该分类下暂无待评审作品</p>'
+                    return
+                }
+            
+                let html = '<table><thead>运转<th>作品名</th><th>学生</th><th>班级</th><th>操作</th></thead><tbody>'
+                for (let w of data) {
+                    html += '<tr>'
+                    html += '<td>' + w.work_name + '</td>'
+                    html += '<td>' + w.student_name + '</td>'
+                    html += '<td>' + w.class_name + '</td>'
+                    html += '<td>'
+                    html += '<button class="btn-sm btn-primary" onclick="openReviewModal(' + w.id + ', \'' + w.work_name + '\', \'' + category + '\')">⭐ 评审打分</button> '
+                    html += '<button class="btn-sm" onclick="window.open(\'' + w.file_url + '\', \'_blank\')">👁️ 查看作品</button>'
+                    html += '</td>'
+                    html += '</tr>'
+                }
+                html += '</tbody></table>'
+                document.getElementById('reviewWorksList').innerHTML = html
+            }
         
+            let currentReviewWorkId = null
+        
+            window.openReviewModal = (workId, workName, category) => {
+                currentReviewWorkId = workId
+                document.getElementById('reviewWorkInfo').innerHTML = '<p><strong>作品：</strong>' + workName + '</p><p><strong>分类：</strong>' + category + '</p>'
+                document.getElementById('reviewerNameInput').value = ''
+                document.getElementById('reviewScoreInput').value = ''
+                document.getElementById('reviewCommentInput').value = ''
+                document.getElementById('reviewModal').style.display = 'flex'
+            }
+        
+            window.submitCategoryReview = async () => {
+                const reviewerName = document.getElementById('reviewerNameInput').value
+                const score = parseFloat(document.getElementById('reviewScoreInput').value)
+                const comment = document.getElementById('reviewCommentInput').value
+            
+                if (!reviewerName || isNaN(score) || score < 0 || score > 100) {
+                    alert('请填写评委姓名和分数（0-100）')
+                    return
+                }
+            
+                const { error } = await supabase.from('work_scores').insert([{
+                    work_id: currentReviewWorkId,
+                    reviewer_name: reviewerName,
+                    score: score,
+                    comment: comment
+                }])
+            
+                if (error) {
+                    alert('评分失败：' + error.message)
+                    return
+                }
+            
+                alert('✅ 评分成功！')
+                window.closeReviewModal()
+                loadWorksByCategoryForReview()
+                loadWorks('all')
+            }
+        
+            window.closeReviewModal = () => {
+                document.getElementById('reviewModal').style.display = 'none'
+                currentReviewWorkId = null
+            }
         // 档案库
         async function loadArchives() {
             const { data } = await supabase.from('archives').select('*').order('created_at', { ascending: false })
@@ -866,104 +980,104 @@ window.deleteAssessment = async (id) => {
                     } catch (error) {
                         alert('清理失败：' + error.message)
                     }
-                        // 清理档案库（仅记录）
-                        window.cleanupArchives = async () => {
-                            const confirmMsg = '⚠️ 确定要清理所有档案库记录吗？\n\n注意：只删除记录，不会删除实际文件！'
-                            if (!confirm(confirmMsg)) return
+                    // 清理档案库（仅记录）
+                    window.cleanupArchives = async () => {
+                        const confirmMsg = '⚠️ 确定要清理所有档案库记录吗？\n\n注意：只删除记录，不会删除实际文件！'
+                        if (!confirm(confirmMsg)) return
         
-                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
-                            if (secondConfirm !== '确认删除') {
+                        const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                        if (secondConfirm !== '确认删除') {
                             alert('操作已取消')
                             return
-                            }
-        
-                            try {
-                                const { data } = await supabase.from('archives').select('id')
-                                await supabase.from('archives').delete().neq('id', 0)
-                                loadArchives()
-                                alert(`✅ 清理完成！删除了 ${data.length} 条档案记录`)
-                            } catch (error) {
-                                alert('清理失败：' + error.message)
-                            }
                         }
+        
+                        try {
+                            const { data } = await supabase.from('archives').select('id')
+                            await supabase.from('archives').delete().neq('id', 0)
+                            loadArchives()
+                            alert(`✅ 清理完成！删除了 ${data.length} 条档案记录`)
+                        } catch (error) {
+                            alert('清理失败：' + error.message)
+                        }
+                    }
     
-                        // 清理档案库（记录+文件）
-                        window.cleanupArchivesWithFiles = async () => {
-                            const confirmMsg = '⚠️ 确定要清理所有档案库（记录+文件）吗？\n\n将删除：\n- 所有档案记录\n- 所有档案文件\n\n此操作不可撤销！'
-                            if (!confirm(confirmMsg)) return
+                    // 清理档案库（记录+文件）
+                    window.cleanupArchivesWithFiles = async () => {
+                        const confirmMsg = '⚠️ 确定要清理所有档案库（记录+文件）吗？\n\n将删除：\n- 所有档案记录\n- 所有档案文件\n\n此操作不可撤销！'
+                        if (!confirm(confirmMsg)) return
         
-                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
-                            if (secondConfirm !== '确认删除') {
-                                alert('操作已取消')
-                                return
-                            }
+                        const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                        if (secondConfirm !== '确认删除') {
+                            alert('操作已取消')
+                            return
+                        }
         
-                            try {
-                                const { data: archives } = await supabase.from('archives').select('file_url')
+                        try {
+                            const { data: archives } = await supabase.from('archives').select('file_url')
             
                                 // 删除 Storage 中的文件
-                                let fileDeleted = 0
-                                for (let item of archives) {
-                                    if (item.file_url) {
-                                        const filePath = item.file_url.split('/').pop()
-                                        if (filePath) {
-                                            await supabase.storage.from('competition-files').remove([filePath])
-                                            fileDeleted++
-                                        }
+                            let fileDeleted = 0
+                            for (let item of archives) {
+                                if (item.file_url) {
+                                    const filePath = item.file_url.split('/').pop()
+                                    if (filePath) {
+                                        await supabase.storage.from('competition-files').remove([filePath])
+                                        fileDeleted++
                                     }
                                 }
+                            }
             
                                 // 删除记录
-                                await supabase.from('archives').delete().neq('id', 0)
+                            await supabase.from('archives').delete().neq('id', 0)
             
-                                loadArchives()
-                                alert(`✅ 清理完成！删除了 ${archives.length} 条记录，${fileDeleted} 个文件`)
-                            } catch (error) {
-                                alert('清理失败：' + error.message)
-                            }
+                            loadArchives()
+                            alert(`✅ 清理完成！删除了 ${archives.length} 条记录，${fileDeleted} 个文件`)
+                        } catch (error) {
+                            alert('清理失败：' + error.message)
                         }
+                    }
     
-                        // 清理所有通知
-                        window.cleanupAnnouncements = async () => {
-                            const confirmMsg = '⚠️ 确定要清理所有通知公告吗？'
-                            if (!confirm(confirmMsg)) return
+                    // 清理所有通知
+                    window.cleanupAnnouncements = async () => {
+                        const confirmMsg = '⚠️ 确定要清理所有通知公告吗？'
+                        if (!confirm(confirmMsg)) return
         
-                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
-                            if (secondConfirm !== '确认删除') {
+                        const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                        if (secondConfirm !== '确认删除') {
                                 alert('操作已取消')
                                 return
-                            }
-        
-                            try {
-                                const { data } = await supabase.from('announcements').select('id')
-                                await supabase.from('announcements').delete().neq('id', 0)
-                                loadAnnouncements()
-                                alert(`✅ 清理完成！删除了 ${data.length} 条通知`)
-                            } catch (error) {
-                                alert('清理失败：' + error.message)
-                            }
                         }
+        
+                        try {
+                            const { data } = await supabase.from('announcements').select('id')
+                            await supabase.from('announcements').delete().neq('id', 0)
+                            loadAnnouncements()
+                            alert(`✅ 清理完成！删除了 ${data.length} 条通知`)
+                        } catch (error) {
+                            alert('清理失败：' + error.message)
+                        }
+                    }
     
                         // 清理所有评分记录
-                        window.cleanupAllScores = async () => {
-                            const confirmMsg = '⚠️ 确定要清理所有评分记录吗？\n\n注意：作品记录会保留，但评分会被删除！'
-                            if (!confirm(confirmMsg)) return
+                    window.cleanupAllScores = async () => {
+                        const confirmMsg = '⚠️ 确定要清理所有评分记录吗？\n\n注意：作品记录会保留，但评分会被删除！'
+                        if (!confirm(confirmMsg)) return
         
-                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
-                            if (secondConfirm !== '确认删除') {
-                                alert('操作已取消')
-                                return
-                            }
-        
-                            try {
-                                const { data } = await supabase.from('work_scores').select('id')
-                                await supabase.from('work_scores').delete().neq('id', 0)
-                                loadWorks('all')
-                                alert(`✅ 清理完成！删除了 ${data.length} 条评分记录`)
-                            } catch (error) {
-                                alert('清理失败：' + error.message)
-                            }
+                        const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                        if (secondConfirm !== '确认删除') {
+                            alert('操作已取消')
+                            return
                         }
+        
+                        try {
+                            const { data } = await supabase.from('work_scores').select('id')
+                            await supabase.from('work_scores').delete().neq('id', 0)
+                            loadWorks('all')
+                            alert(`✅ 清理完成！删除了 ${data.length} 条评分记录`)
+                        } catch (error) {
+                            alert('清理失败：' + error.message)
+                        }
+                    }
                     
                 }
     
@@ -974,7 +1088,7 @@ window.deleteAssessment = async (id) => {
                             const value = select.value
                             if (value === 'works_all') window.cleanupAllWorks()
                             else if (value === 'works_painting') window.cleanupWorksByCategory('绘画', '绘画')
-                            else if (value === 'works_video') window.cleanupWorksByCategory('微课视频', '微课视频')
+                            else if (value === 'works_video') window.cleanupWorksByCategory('微课短视频', '微课短视频')
                             else if (value === 'works_speech') window.cleanupWorksByCategory('心理演讲', '心理演讲')
                             else if (value === 'works_science') window.cleanupWorksByCategory('科普短视频', '科普短视频')
                             else if (value === 'works_drama') window.cleanupWorksByCategory('心理情景剧', '心理情景剧')
@@ -1004,9 +1118,13 @@ window.deleteAssessment = async (id) => {
         }
         
         window.loadWorks = loadWorks
+        window.loadWorksByCategory = loadWorksByCategory
         window.loadAssessments = loadAssessments
         window.loadArchives = loadArchives
         window.loadAnnouncements = loadAnnouncements
+        window.loadWorksByCategoryForReview = loadWorksByCategoryForReview
+        window.submitCategoryReview = submitCategoryReview
+        window.closeReviewModal = closeReviewModal
     </script>
 </body>
 </html>

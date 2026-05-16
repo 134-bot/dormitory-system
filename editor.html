@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宿管部平台 - 编辑端</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, 'Segoe UI', sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+        }
+        .header {
+            background: #1a3a2b;
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .header h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; }
+        .stats { display: flex; gap: 15px; }
+        .stat-card {
+            background: rgba(255,255,255,0.15);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 14px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+        .module-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 24px;
+        }
+        .card {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+        .card-title {
+            background: #f8f6f2;
+            padding: 15px 20px;
+            font-weight: 600;
+            color: #2c5f2d;
+            border-bottom: 1px solid #e0d6cc;
+            font-size: 18px;
+        }
+        .card-content { padding: 20px; max-height: 600px; overflow-y: auto; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+        input, select, textarea {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            flex: 1;
+            min-width: 120px;
+        }
+        button {
+            padding: 10px 18px;
+            background: #2c5f2d;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        button:hover { background: #1e3a1f; }
+        .btn-danger { background: #c0392b; }
+        .btn-danger:hover { background: #a93226; }
+        .btn-sm { padding: 5px 12px; font-size: 12px; }
+        .btn-primary { background: #2c5f2d; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f5f0ea; }
+        .badge-pending { background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 20px; font-size: 11px; }
+        .badge-approved { background: #d4edda; color: #155724; padding: 2px 8px; border-radius: 20px; font-size: 11px; }
+        .badge-rejected { background: #f8d7da; color: #721c24; padding: 2px 8px; border-radius: 20px; font-size: 11px; }
+        .action-buttons { display: flex; gap: 5px; flex-wrap: wrap; }
+        .score-display { font-size: 12px; color: #666; margin-top: 4px; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            width: 400px;
+            max-width: 90%;
+        }
+        .modal-content h3 { margin-bottom: 15px; }
+        .modal-content input { width: 100%; margin-bottom: 10px; }
+        @media (max-width: 900px) { .module-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏠 宿管部 · 编辑端管理系统</h1>
+        <div class="stats">
+            <div class="stat-card">📋 待审作品: <span id="pendingCount">0</span></div>
+            <div class="stat-card">⭐ 已评分: <span id="scoredCount">0</span></div>
+            <div class="stat-card">📁 总作品: <span id="totalWorks">0</span></div>
+            <select id="cleanupSelect" style="background: #c0392b; color: white; padding: 8px 12px; border-radius: 30px; border: none; cursor: pointer;">
+                <option value="">🗑️ 选择清理类型</option>
+                <option value="works_all">📄 清理全部参赛作品</option>
+                <option value="works_painting">📖 清理绘画作品</option>
+                <option value="works_video">🎨 清理微课短视频作品</option>
+                <option value="works_speech">💡 清理心理演讲作品</option>
+                <option value="works_science">🤝 清理科普短视频作品</option>
+                <option value="works_drama">🤝 清理心理情景剧作品</option>
+                <option value="works_dorm">🤝 清理文明宿舍评比资料</option>
+                <option value="works_psychologyl">🤝 清理心理委员评优资料</option>
+                <option value="works_other">📌 清理其他类作品</option>
+                <option value="assessments">🏘️ 清理宿舍考核记录</option>
+                <option value="archives">🗂️ 清理档案库（仅记录）</option>
+                <option value="archives_with_files">🗂️ 清理档案库（记录+文件）</option>
+                <option value="announcements">📢 清理所有通知公告</option>
+                <option value="scores">⭐ 清理所有评分记录</option>
+                <option value="all">⚠️ 全部清理（作品+考核）</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="module-grid">
+            <!-- 比赛作品审核模块（含多人打分） -->
+            <div class="card">
+                <div class="card-title">🏆 比赛作品审核与多人打分</div>
+                <div class="card-content">
+                    <div class="form-row">
+                        <button onclick="loadWorks('pending')">待审核</button>
+                        <button onclick="loadWorks('approved')">已通过</button>
+                        <button onclick="loadWorks('all')">全部</button>
+                        <select id="categoryFilter" onchange="loadWorksByCategory()">
+                            <option value="">全部分类</option>
+                            <option value="绘画">绘画</option>
+                            <option value="微课短视频">微课短视频</option>
+                            <option value="心理演讲">心理演讲</option>
+                            <option value="科普短视频">科普短视频</option>
+                            <option value="心理情景剧">心理情景剧</option>
+                            <option value="文明宿舍评比">文明宿舍评比</option>
+                            <option value="心理委员评优">心理委员评优</option>
+                            <option value="其他">其他</option>
+                        </select>
+                        <span id="categoryStats" style="font-size:12px; color:#666; margin-left:10px;"></span>
+                        <button onclick="downloadByCategory()">📦 按分类下载</button>
+                        <button onclick="exportWorks()">📎 导出Excel</button>
+                    </div>
+                    <div id="worksList">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 宿舍考核模块 -->
+            <div class="card">
+                <div class="card-title">🏘️ 宿舍评比考核</div>
+                <div class="card-content">
+                    <div class="form-row">
+                        <select id="semesterSelect">
+                            <option value="">所有学期</option>
+                            <option>2025下学期</option><option>2026上学期</option>
+                        </select>
+                        <button onclick="loadAssessments()">查询</button>
+                        <button onclick="exportAssessments()">导出Excel</button>
+                    </div>
+                    <div id="assessmentList">暂无数据</div>
+                    <hr style="margin: 15px 0;">
+                    <h4>➕ 新增考核</h4>
+                    <div class="form-row">
+                        <input type="text" id="roomNumber" placeholder="宿舍号(如A栋101)">
+                        <input type="number" id="assessScore" placeholder="分数">
+                        <input type="text" id="assessSemester" placeholder="学期">
+                        <button onclick="addAssessment()">提交考核</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 档案库模块 -->
+            <div class="card">
+                <div class="card-title">🗂️ 档案库</div>
+                <div class="card-content">
+                    <div class="form-row">
+                        <input type="text" id="archiveFileName" placeholder="档案名称">
+                        <input type="text" id="archiveCategory" placeholder="分类">
+                        <input type="file" id="archiveFile">
+                        <button onclick="uploadArchive()">上传</button>
+                    </div>
+                    <div id="archivesList">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 通知发布模块 -->
+            <div class="card">
+                <div class="card-title">📢 发布通知</div>
+                <div class="card-content">
+                    <div class="form-row"><input type="text" id="notifyTitle" placeholder="标题"></div>
+                    <div class="form-row"><textarea id="notifyContent" rows="2" placeholder="内容"></textarea></div>
+                    <button onclick="sendAnnouncement()">发布通知</button>
+                    <div id="announcementsList" style="margin-top: 15px;">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 打分弹窗 -->
+    <div id="scoreModal" class="modal">
+        <div class="modal-content">
+            <h3>⭐ 给作品打分</h3>
+            <div id="scoreWorkInfo"></div>
+            <input type="text" id="reviewerName" placeholder="评委姓名" required>
+            <input type="number" id="reviewScore" placeholder="分数 (0-100)" step="0.1" required>
+            <textarea id="reviewComment" placeholder="评语（可选）" rows="2"></textarea>
+            <div class="form-row" style="margin-top: 15px;">
+                <button onclick="submitScore()">提交评分</button>
+                <button onclick="closeScoreModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+        
+        const SUPABASE_URL = 'https://rsqkxmpjemhcapcrsjqx.supabase.co'
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJzcWt4bXBqZW1oY2FwY3JzanF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NTkyNTIsImV4cCI6MjA5NDQzNTI1Mn0.3GY4EQkUwHFJpstfdn89O53X-WOoRLh6YoAbQlZ68Rs'
+        
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            // ========== 登录验证 ==========
+    const ADMIN_USERNAME = 'lssjxysgb@163.com'
+    const ADMIN_PASSWORD = 'sgbnbnbnnb123'
+    
+    function checkLogin() {
+        const isLoggedIn = sessionStorage.getItem('editor_logged_in')
+        if (isLoggedIn !== 'true') {
+            showLoginDialog()
+            return false
+        }
+        return true
+    }
+    
+    function showLoginDialog() {
+        document.querySelectorAll('.header, .container').forEach(el => {
+            el.style.display = 'none'
+        })
+        
+        const loginOverlay = document.createElement('div')
+        loginOverlay.id = 'loginOverlay'
+        loginOverlay.style.cssText = `
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1a3a2b 0%, #2c5f2d 100%);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 10000;
+        `
+        
+        loginOverlay.innerHTML = `
+            <div style="background: white; padding: 40px; border-radius: 24px; width: 350px; text-align: center;">
+                <h2 style="color: #2c5f2d;">🏠 宿管部管理系统</h2>
+                <p style="color: #666; margin-bottom: 30px;">编辑端登录</p>
+                <input type="text" id="loginUsername" placeholder="用户名" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 10px;">
+                <input type="password" id="loginPassword" placeholder="密码" style="width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 10px;">
+                <button id="loginBtn" style="width: 100%; padding: 12px; background: #2c5f2d; color: white; border: none; border-radius: 40px; cursor: pointer;">登 录</button>
+                <div id="loginError" style="color: red; margin-top: 15px;"></div>
+            </div>
+        `
+        
+        document.body.appendChild(loginOverlay)
+        
+        document.getElementById('loginBtn').onclick = () => {
+            const username = document.getElementById('loginUsername').value
+            const password = document.getElementById('loginPassword').value
+            
+            if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+                sessionStorage.setItem('editor_logged_in', 'true')
+                loginOverlay.remove()
+                document.querySelectorAll('.header, .container').forEach(el => {
+                    el.style.display = ''
+                })
+                loadWorks('all')
+                loadAssessments()
+                loadArchives()
+                loadAnnouncements()
+            } else {
+                document.getElementById('loginError').innerText = '用户名或密码错误！'
+            }
+        }
+    }
+    
+    window.logout = function() {
+        sessionStorage.removeItem('editor_logged_in')
+        location.reload()
+    }
+    
+    function addLogoutButton() {
+        const header = document.querySelector('.header')
+        if (header && !document.getElementById('logoutBtn')) {
+            const logoutBtn = document.createElement('button')
+            logoutBtn.id = 'logoutBtn'
+            logoutBtn.textContent = '🚪 退出登录'
+            logoutBtn.style.cssText = 'background: rgba(255,255,255,0.2); border: none; padding: 8px 16px; border-radius: 30px; color: white; cursor: pointer; margin-left: 15px;'
+            logoutBtn.onclick = window.logout
+            header.querySelector('div:first-child').appendChild(logoutBtn)
+        }
+    }
+        window.supabase = supabase
+            // ========== 实时监听新作品 ==========
+    function setupRealtimeListener() {
+        const channel = supabase
+            .channel('competition_works_changes')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'competition_works'
+                },
+                (payload) => {
+                    console.log('检测到新作品:', payload.new)
+                    loadWorks('all')
+                    showNewWorkNotification(payload.new)
+                }
+            )
+            .subscribe()
+        return channel
+    }
+    
+    function showNewWorkNotification(work) {
+        const notification = document.createElement('div')
+        notification.style.cssText = `
+            position: fixed; top: 20px; right: 20px; background: #2c5f2d;
+            color: white; padding: 15px 20px; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 10001;
+            animation: slideIn 0.3s ease; max-width: 300px; cursor: pointer;
+        `
+        notification.innerHTML = `
+            <strong>📢 新作品提交</strong><br>
+            作品：${work.work_name}<br>
+            作者：${work.student_name}<br>
+            <small>点击刷新</small>
+        `
+        document.body.appendChild(notification)
+        notification.onclick = () => {
+            loadWorks('all')
+            notification.remove()
+        }
+        setTimeout(() => notification.remove(), 5000)
+    }
+    
+    const style = document.createElement('style')
+    style.textContent = `
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    `
+    document.head.appendChild(style)
+    
+        
+        let currentWorkId = null
+        let currentWorksData = []
+        
+        // 计算平均分
+        function calculateScores(scores) {
+            if (!scores || scores.length === 0) return { allAvg: 0, trimmedAvg: 0 }
+            const allScores = scores.map(s => s.score)
+            const sum = allScores.reduce((a, b) => a + b, 0)
+            const allAvg = sum / allScores.length
+            
+            let trimmedAvg = allAvg
+            if (allScores.length >= 3) {
+                const sorted = [...allScores].sort((a, b) => a - b)
+                const trimmed = sorted.slice(1, -1)
+                trimmedAvg = trimmed.reduce((a, b) => a + b, 0) / trimmed.length
+            }
+            return { allAvg: Math.round(allAvg * 100) / 100, trimmedAvg: Math.round(trimmedAvg * 100) / 100 }
+        }
+        
+        async function loadWorks(status) {
+            let query = supabase.from('competition_works').select('*').order('created_at', { ascending: false })
+            if (status !== 'all') query = query.eq('status', status)
+            const { data, error } = await query
+            if (error) { console.error(error); return }
+            
+            currentWorksData = data || []
+            
+            document.getElementById('totalWorks').innerText = data.length
+            document.getElementById('pendingCount').innerText = data.filter(w => w.status === 'pending').length
+            
+            // 获取所有作品的评分
+            const { data: scores } = await supabase.from('work_scores').select('*')
+            const scoreMap = {}
+            if (scores) {
+                scores.forEach(s => {
+                    if (!scoreMap[s.work_id]) scoreMap[s.work_id] = []
+                    scoreMap[s.work_id].push(s)
+                })
+            }
+            
+            let html = `<table><tr><th>作品名</th><th>学生</th><th>分类</th><th>状态</th><th>平均分(全部)</th><th>平均分(去高低)</th><th>评委数</th><th>操作</th></tr>`
+            
+            for (let w of data) {
+                const workScores = scoreMap[w.id] || []
+                const { allAvg, trimmedAvg } = calculateScores(workScores)
+                const scoreCount = workScores.length
+                
+                html += `<tr>
+                    <td>${w.work_name}</td>
+                    <td>${w.student_name}</td>
+                    <td>${w.category}</td>
+                    <td><span class="badge-${w.status}">${w.status === 'pending' ? '待审核' : (w.status === 'approved' ? '已通过' : '已拒绝')}</span></td>
+                    <td><strong>${allAvg}</strong></td>
+                    <td><strong style="color:#2c5f2d">${trimmedAvg}</strong></td>
+                    <td>${scoreCount}人</td>
+                    <td class="action-buttons">
+                        <button class="btn-sm btn-primary" onclick="openScoreModal(${w.id}, '${w.work_name}')">⭐打分</button>
+                        <button class="btn-sm" onclick="approveWork(${w.id})">✅通过</button>
+                        <button class="btn-sm btn-danger" onclick="rejectWork(${w.id})">❌拒绝</button>
+                        <button class="btn-sm" onclick="viewWork(${w.id})">👁️查看</button>
+                        <button class="btn-sm" onclick="downloadWork(${w.id})">📥下载</button>
+                    </td>
+                </tr>`
+            }
+            html += `</table>`
+            document.getElementById('worksList').innerHTML = html || '暂无数据'
+            document.getElementById('scoredCount').innerText = Object.keys(scoreMap).length
+        }
+        
+        async function loadWorksByCategory() {
+            const category = document.getElementById('categoryFilter').value
+            let query = supabase.from('competition_works').select('*').order('created_at', { ascending: false })
+            if (category) query = query.eq('category', category)
+            const { data, error } = await query
+            if (error) return
+    
+            // 获取已评分的作品ID
+            const { data: scores } = await supabase.from('work_scores').select('work_id')
+            const scoredWorks = new Set()
+            if (scores) {
+                scores.forEach(s => scoredWorks.add(s.work_id))
+            }
+    
+            // 统计
+            const totalCount = data.length
+            const scoredCount = data.filter(w => scoredWorks.has(w.id)).length
+    
+            document.getElementById('categoryStats').innerHTML = `当前分类: ${category || '全部'} | 共 ${totalCount} 个作品 | 已评分 ${scoredCount} 个`
+    
+           // 显示列表
+           let html = '<table><thead><tr><th>作品名</th><th>学生</th><th>分类</th><th>评分状态</th><th>操作</th></tr></thead><tbody>'
+           for (let w of data) {
+               const isScored = scoredWorks.has(w.id)
+               const scoreStatus = isScored ? '⭐ 已评分' : '⚪ 未评分'
+               html += '<tr>'
+               html += '<td>' + w.work_name + '</td>'
+               html += '<td>' + w.student_name + '</td>'
+               html += '<td>' + w.category + '</td>'
+               html += '<td>' + scoreStatus + '</td>'
+               html += '<td><button class="btn-sm btn-primary" onclick="openScoreModal(' + w.id + ', \'' + w.work_name + '\')">⭐打分</button></td>'
+               html += '</tr>'
+            }
+            html += '</tbody></table>'
+            document.getElementById('worksList').innerHTML = html
+        }
+        
+        window.openScoreModal = (workId, workName) => {
+            currentWorkId = workId
+            document.getElementById('scoreWorkInfo').innerHTML = `<p><strong>作品：</strong>${workName}</p>`
+            document.getElementById('reviewerName').value = ''
+            document.getElementById('reviewScore').value = ''
+            document.getElementById('reviewComment').value = ''
+            document.getElementById('scoreModal').style.display = 'flex'
+        }
+        
+        window.submitScore = async () => {
+            const reviewerName = document.getElementById('reviewerName').value
+            const score = parseFloat(document.getElementById('reviewScore').value)
+            const comment = document.getElementById('reviewComment').value
+            
+            if (!reviewerName || isNaN(score) || score < 0 || score > 100) {
+                alert('请填写完整的评分信息（评委姓名、0-100分）')
+                return
+            }
+            
+            const { error } = await supabase.from('work_scores').insert([{
+                work_id: currentWorkId,
+                reviewer_name: reviewerName,
+                score: score,
+                comment: comment
+            }])
+            
+            if (error) {
+                alert('评分失败：' + error.message)
+                return
+            }
+            
+            alert('评分成功！')
+            closeScoreModal()
+            loadWorks('all')
+        }
+        
+        window.closeScoreModal = () => {
+            document.getElementById('scoreModal').style.display = 'none'
+            currentWorkId = null
+        }
+        
+        window.approveWork = async (id) => {
+            await supabase.from('competition_works').update({ status: 'approved' }).eq('id', id)
+            loadWorks('all')
+        }
+        
+        window.rejectWork = async (id) => {
+            await supabase.from('competition_works').update({ status: 'rejected' }).eq('id', id)
+            loadWorks('all')
+        }
+        
+        window.viewWork = async (id) => {
+            const { data } = await supabase.from('competition_works').select('file_url').eq('id', id).single()
+            if (data && data.file_url) window.open(data.file_url, '_blank')
+            else alert('无文件链接')
+        }
+        
+        window.downloadWork = async (id) => {
+            const { data } = await supabase.from('competition_works').select('file_url, original_filename').eq('id', id).single()
+            if (data && data.file_url) window.open(data.file_url, '_blank')
+            else alert('无文件')
+        }
+        
+        window.downloadByCategory = async () => {
+            const category = document.getElementById('categoryFilter').value
+            if (!category) { alert('请先选择分类'); return }
+            
+            const { data } = await supabase.from('competition_works').select('*').eq('category', category)
+            if (!data || data.length === 0) { alert('该分类下没有作品'); return }
+            
+            // 创建下载链接列表
+            let links = ''
+            for (let w of data) {
+                links += `${w.student_name} - ${w.work_name}: ${w.file_url}\n`
+            }
+            const blob = new Blob([links], {type: 'text/plain'})
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `${category}_作品链接.txt`
+            a.click()
+            URL.revokeObjectURL(url)
+            alert(`已导出 ${data.length} 个作品的下载链接`)
+        }
+        
+        window.exportWorks = async () => {
+            const { data } = await supabase.from('competition_works').select('*')
+            const { data: scores } = await supabase.from('work_scores').select('*')
+            const scoreMap = {}
+            if (scores) scores.forEach(s => { if (!scoreMap[s.work_id]) scoreMap[s.work_id] = []; scoreMap[s.work_id].push(s) })
+            
+            let csv = '作品ID,作品名称,学生姓名,学号,班级,分类,状态,平均分(全部评委),平均分(去掉最高最低),评委列表\n'
+            for (let w of data) {
+                const workScores = scoreMap[w.id] || []
+                const { allAvg, trimmedAvg } = calculateScores(workScores)
+                const reviewers = workScores.map(s => `${s.reviewer_name}:${s.score}`).join(';')
+                csv += `${w.id},${w.work_name},${w.student_name},${w.student_id},${w.class_name},${w.category},${w.status},${allAvg},${trimmedAvg},"${reviewers}"\n`
+            }
+            const blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8;'})
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `作品评分表_${new Date().toISOString().slice(0,19)}.csv`
+            a.click()
+            URL.revokeObjectURL(url)
+        }
+        
+        // 宿舍考核
+        async function loadAssessments() {
+    const { data } = await supabase.from('assessments').select('*').order('created_at', { ascending: false })
+    if (!data) return
+    
+    if (data.length === 0) {
+        document.getElementById('assessmentList').innerHTML = '<p>暂无考核记录</p>'
+        return
+    }
+    
+    let html = `<table>
+        <thead>
+            <tr><th>宿舍号</th><th>学期</th><th>分数</th><th>时间</th><th>操作</th></tr>
+        </thead>
+        <tbody>`
+    
+    for (let a of data) {
+        html += `<tr>
+            <td><strong>${a.room_number}</strong></td>
+            <td>${a.semester}</td>
+            <td style="color:#2c5f2d; font-weight:bold">${a.score} 分</td>
+            <td style="font-size:12px; color:#888">${new Date(a.created_at).toLocaleString()}</td>
+            <td>
+                <button class="btn-sm" onclick="editAssessment(${a.id}, ${a.score}, '${a.room_number}', '${a.semester}')">✏️ 编辑</button>
+                <button class="btn-sm btn-danger" onclick="deleteAssessment(${a.id})">🗑️ 删除</button>
+            </td>
+        </tr>`
+    }
+    html += `</tbody></table>`
+    document.getElementById('assessmentList').innerHTML = html
+}
+
+// 编辑考核记录
+window.editAssessment = async (id, currentScore, currentRoom, currentSemester) => {
+    const newScore = prompt(`修改 ${currentRoom} 的分数（当前：${currentScore}分）`, currentScore)
+    if (newScore === null) return
+    
+    const scoreNum = parseInt(newScore)
+    if (isNaN(scoreNum) || scoreNum < 0 || scoreNum > 100) {
+        alert('请输入 0-100 之间的数字')
+        return
+    }
+    
+    const { error } = await supabase
+        .from('assessments')
+        .update({ score: scoreNum })
+        .eq('id', id)
+    
+    if (error) {
+        alert('修改失败：' + error.message)
+    } else {
+        alert('✅ 修改成功！')
+        loadAssessments()
+    }
+}
+
+// 删除考核记录
+window.deleteAssessment = async (id) => {
+    if (confirm('⚠️ 确定要删除这条考核记录吗？此操作不可撤销！')) {
+        const { error } = await supabase.from('assessments').delete().eq('id', id)
+        if (error) {
+            alert('删除失败：' + error.message)
+        } else {
+            alert('🗑️ 删除成功！')
+            loadAssessments()
+        }
+    }
+}
+        
+        window.addAssessment = async () => {
+            const room_number = document.getElementById('roomNumber').value
+            const score = document.getElementById('assessScore').value
+            const semester = document.getElementById('assessSemester').value
+            if (!room_number || !score || !semester) { alert('请填写完整'); return }
+            await supabase.from('assessments').insert([{ room_number, score: parseInt(score), semester }])
+            alert('添加成功')
+            loadAssessments()
+        }
+        
+        window.exportAssessments = async () => {
+            const { data } = await supabase.from('assessments').select('*')
+            if (!data) return
+            let csv = '宿舍号,学期,分数,时间\n'
+            for (let a of data) {
+                csv += `${a.room_number},${a.semester},${a.score},${new Date(a.created_at).toLocaleString()}\n`
+            }
+            const blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8;'})
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `宿舍考核_${new Date().toISOString().slice(0,10)}.csv`
+            a.click()
+            URL.revokeObjectURL(url)
+        }
+        
+        // 档案库
+        async function loadArchives() {
+            const { data } = await supabase.from('archives').select('*').order('created_at', { ascending: false })
+            if (!data) return
+            let html = `<table><th>名称</th><th>分类</th><th>操作</th></tr>`
+            for (let a of data) {
+                html += `<tr><td>${a.file_name}</td><td>${a.category}</td><td><button class="btn-sm" onclick="downloadArchive('${a.file_url}')">下载</button></td></tr>`
+            }
+            document.getElementById('archivesList').innerHTML = html
+        }
+        
+        window.uploadArchive = async () => {
+            const file = document.getElementById('archiveFile').files[0]
+            const file_name = document.getElementById('archiveFileName').value
+            const category = document.getElementById('archiveCategory').value
+            if (!file || !file_name || !category) { alert('请填写完整'); return }
+            
+            const fileName = `archives/${Date.now()}_${file.name}`
+            const { error: uploadError } = await supabase.storage.from('competition-files').upload(fileName, file)
+            if (uploadError) { alert('上传失败：' + uploadError.message); return }
+            
+            const { data: urlData } = supabase.storage.from('competition-files').getPublicUrl(fileName)
+            await supabase.from('archives').insert([{ file_name, category, file_url: urlData.publicUrl }])
+            alert('上传成功')
+            loadArchives()
+        }
+        
+        window.downloadArchive = (url) => { window.open(url, '_blank') }
+        
+        // 通知
+        async function loadAnnouncements() {
+            const { data } = await supabase.from('announcements').select('*').order('created_at', { ascending: false })
+            if (!data) return
+            let html = '<ul style="list-style:none">'
+            for (let a of data) {
+                html += `<li style="padding:8px 0; border-bottom:1px solid #eee">📢 ${a.title} - ${a.content}</li>`
+            }
+            html += '</ul>'
+            document.getElementById('announcementsList').innerHTML = html
+        }
+        
+        window.sendAnnouncement = async () => {
+            const title = document.getElementById('notifyTitle').value
+            const content = document.getElementById('notifyContent').value
+            if (!title || !content) { alert('请填写完整'); return }
+            await supabase.from('announcements').insert([{ title, content }])
+            alert('发布成功')
+            loadAnnouncements()
+        }
+                // ========== 分类清理 ==========
+    
+               // 按分类清理作品
+               window.cleanupWorksByCategory = async (category, categoryName) => {
+                   const confirmMsg = `⚠️ 确定要清理【${categoryName}】类别的所有参赛作品吗？\n\n将删除：\n- 该类别所有作品记录\n- 该类别所有作品文件\n- 该类别所有评分记录\n\n此操作不可撤销！`
+                   if (!confirm(confirmMsg)) return
+        
+                   const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                   if (secondConfirm !== '确认删除') {
+                       alert('操作已取消')
+                       return
+                    }
+        
+                   try {
+                       // 获取该分类的作品
+                       const { data: works } = await supabase
+                           .from('competition_works')
+                           .select('id, file_url')
+                           .eq('category', category)
+            
+                       if (!works || works.length === 0) {
+                           alert(`${categoryName}类别下没有作品需要清理`)
+                           return
+                        }
+            
+                        // 删除 Storage 中的文件
+                        let fileDeleted = 0
+                        for (let work of works) {
+                            if (work.file_url) {
+                                const filePath = work.file_url.split('/').pop()
+                                if (filePath) {
+                                    await supabase.storage.from('competition-files').remove([filePath])
+                                    fileDeleted++
+                                }
+                            }
+                        }
+            
+                        // 获取这些作品的 ID
+                        const workIds = works.map(w => w.id)
+            
+                        // 删除对应的评分记录
+                        for (let id of workIds) {
+                            await supabase.from('work_scores').delete().eq('work_id', id)
+            }
+            
+                        // 删除作品记录
+                        await supabase.from('competition_works').delete().eq('category', category)
+            
+                        loadWorks('all')
+                        alert(`✅ 清理完成！\n删除了 ${works.length} 个【${categoryName}】作品\n删除了 ${fileDeleted} 个文件`)
+            
+                    } catch (error) {
+                        alert('清理失败：' + error.message)
+                    }
+                }
+    
+                // 清理全部作品
+                window.cleanupAllWorks = async () => {
+                    const confirmMsg = '⚠️ 确定要清理所有类别的参赛作品吗？\n\n将删除：\n- 所有作品记录\n- 所有作品文件\n- 所有评分记录\n\n此操作不可撤销！'
+                    if (!confirm(confirmMsg)) return
+        
+                    const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                    if (secondConfirm !== '确认删除') {
+                        alert('操作已取消')
+                        return
+                    }
+        
+                    try {
+                        const { data: works } = await supabase.from('competition_works').select('id, file_url')
+            
+                        let fileDeleted = 0
+                        for (let work of works) {
+                            if (work.file_url) {
+                                const filePath = work.file_url.split('/').pop()
+                                if (filePath) {
+                                    await supabase.storage.from('competition-files').remove([filePath])
+                                    fileDeleted++
+                                }
+                            }
+                        } 
+            
+                        await supabase.from('work_scores').delete().neq('id', 0)
+                        await supabase.from('competition_works').delete().neq('id', 0)
+            
+                        loadWorks('all')
+                        alert(`✅ 清理完成！\n删除了 ${works.length} 个作品，${fileDeleted} 个文件`)
+            
+                    } catch (error) {
+                        alert('清理失败：' + error.message)
+                    }
+                }
+    
+                // 清理宿舍考核
+                window.cleanupAssessments = async () => {
+                    const confirmMsg = '⚠️ 确定要清理所有宿舍考核记录吗？\n\n此操作不可撤销！'
+                    if (!confirm(confirmMsg)) return
+        
+                    const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                    if (secondConfirm !== '确认删除') {
+                        alert('操作已取消')
+                        return
+                    }
+        
+                    try {
+                        const { data } = await supabase.from('assessments').select('id')
+                        await supabase.from('assessments').delete().neq('id', 0)
+                        loadAssessments()
+                        alert(`✅ 清理完成！删除了 ${data.length} 条考核记录`)
+                    } catch (error) {
+                        alert('清理失败：' + error.message)
+                    }
+                }
+    
+                // 清理全部（作品+考核）
+                window.cleanupAll = async () => {
+                    const confirmMsg = '⚠️ 警告：此操作将永久删除所有作品和考核记录！\n\n此操作不可撤销！'
+                    if (!confirm(confirmMsg)) return
+        
+                    const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                    if (secondConfirm !== '确认删除') {
+                        alert('操作已取消')
+                        return
+                    }
+        
+                    try {
+                        // 清理作品
+                        const { data: works } = await supabase.from('competition_works').select('file_url')
+                        for (let work of works) {
+                            if (work.file_url) {
+                                const filePath = work.file_url.split('/').pop()
+                                if (filePath) {
+                                    await supabase.storage.from('competition-files').remove([filePath])
+                                }
+                            }
+                        }
+                        await supabase.from('work_scores').delete().neq('id', 0)
+                        await supabase.from('competition_works').delete().neq('id', 0)
+            
+                        // 清理考核
+                        await supabase.from('assessments').delete().neq('id', 0)
+            
+                        loadWorks('all')
+                        loadAssessments()
+                        alert(`✅ 全部清理完成！`)
+            
+                    } catch (error) {
+                        alert('清理失败：' + error.message)
+                    }
+                        // 清理档案库（仅记录）
+                        window.cleanupArchives = async () => {
+                            const confirmMsg = '⚠️ 确定要清理所有档案库记录吗？\n\n注意：只删除记录，不会删除实际文件！'
+                            if (!confirm(confirmMsg)) return
+        
+                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                            if (secondConfirm !== '确认删除') {
+                            alert('操作已取消')
+                            return
+                            }
+        
+                            try {
+                                const { data } = await supabase.from('archives').select('id')
+                                await supabase.from('archives').delete().neq('id', 0)
+                                loadArchives()
+                                alert(`✅ 清理完成！删除了 ${data.length} 条档案记录`)
+                            } catch (error) {
+                                alert('清理失败：' + error.message)
+                            }
+                        }
+    
+                        // 清理档案库（记录+文件）
+                        window.cleanupArchivesWithFiles = async () => {
+                            const confirmMsg = '⚠️ 确定要清理所有档案库（记录+文件）吗？\n\n将删除：\n- 所有档案记录\n- 所有档案文件\n\n此操作不可撤销！'
+                            if (!confirm(confirmMsg)) return
+        
+                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                            if (secondConfirm !== '确认删除') {
+                                alert('操作已取消')
+                                return
+                            }
+        
+                            try {
+                                const { data: archives } = await supabase.from('archives').select('file_url')
+            
+                                // 删除 Storage 中的文件
+                                let fileDeleted = 0
+                                for (let item of archives) {
+                                    if (item.file_url) {
+                                        const filePath = item.file_url.split('/').pop()
+                                        if (filePath) {
+                                            await supabase.storage.from('competition-files').remove([filePath])
+                                            fileDeleted++
+                                        }
+                                    }
+                                }
+            
+                                // 删除记录
+                                await supabase.from('archives').delete().neq('id', 0)
+            
+                                loadArchives()
+                                alert(`✅ 清理完成！删除了 ${archives.length} 条记录，${fileDeleted} 个文件`)
+                            } catch (error) {
+                                alert('清理失败：' + error.message)
+                            }
+                        }
+    
+                        // 清理所有通知
+                        window.cleanupAnnouncements = async () => {
+                            const confirmMsg = '⚠️ 确定要清理所有通知公告吗？'
+                            if (!confirm(confirmMsg)) return
+        
+                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                            if (secondConfirm !== '确认删除') {
+                                alert('操作已取消')
+                                return
+                            }
+        
+                            try {
+                                const { data } = await supabase.from('announcements').select('id')
+                                await supabase.from('announcements').delete().neq('id', 0)
+                                loadAnnouncements()
+                                alert(`✅ 清理完成！删除了 ${data.length} 条通知`)
+                            } catch (error) {
+                                alert('清理失败：' + error.message)
+                            }
+                        }
+    
+                        // 清理所有评分记录
+                        window.cleanupAllScores = async () => {
+                            const confirmMsg = '⚠️ 确定要清理所有评分记录吗？\n\n注意：作品记录会保留，但评分会被删除！'
+                            if (!confirm(confirmMsg)) return
+        
+                            const secondConfirm = prompt('请输入"确认删除"以继续操作：')
+                            if (secondConfirm !== '确认删除') {
+                                alert('操作已取消')
+                                return
+                            }
+        
+                            try {
+                                const { data } = await supabase.from('work_scores').select('id')
+                                await supabase.from('work_scores').delete().neq('id', 0)
+                                loadWorks('all')
+                                alert(`✅ 清理完成！删除了 ${data.length} 条评分记录`)
+                            } catch (error) {
+                                alert('清理失败：' + error.message)
+                            }
+                        }
+                    
+                }
+    
+                function bindCleanupSelect() {
+                    const select = document.getElementById('cleanupSelect')
+                    if (select) {
+                        select.onchange = () => {
+                            const value = select.value
+                            if (value === 'works_all') window.cleanupAllWorks()
+                            else if (value === 'works_painting') window.cleanupWorksByCategory('绘画', '绘画')
+                            else if (value === 'works_video') window.cleanupWorksByCategory('微课视频', '微课视频')
+                            else if (value === 'works_speech') window.cleanupWorksByCategory('心理演讲', '心理演讲')
+                            else if (value === 'works_science') window.cleanupWorksByCategory('科普短视频', '科普短视频')
+                            else if (value === 'works_drama') window.cleanupWorksByCategory('心理情景剧', '心理情景剧')
+                            else if (value === 'works_dorm') window.cleanupWorksByCategory('文明宿舍评比', '文明宿舍评比')
+                            else if (value === 'works_psychology') window.cleanupWorksByCategory('心理委员评优', '心理委员评优')
+                            else if (value === 'works_other') window.cleanupWorksByCategory('其他', '其他')
+                            else if (value === 'assessments') window.cleanupAssessments()
+                            else if (value === 'archives') window.cleanupArchives()
+                            else if (value === 'archives_with_files') window.cleanupArchivesWithFiles()
+                            else if (value === 'announcements') window.cleanupAnnouncements()
+                            else if (value === 'scores') window.cleanupAllScores()
+                            else if (value === 'all') window.cleanupAll()
+                            select.value = ''
+                        }
+                    }
+                }
+        
+               // 检查登录并初始化
+        if (checkLogin()) {
+            addLogoutButton()
+            loadWorks('all')
+            loadAssessments()
+            loadArchives()
+            loadAnnouncements()
+            setupRealtimeListener()   // ← 添加这一行
+            bindCleanupSelect()   // ← 改成这个
+        }
+        
+        window.loadWorks = loadWorks
+        window.loadAssessments = loadAssessments
+        window.loadArchives = loadArchives
+        window.loadAnnouncements = loadAnnouncements
+    </script>
+</body>
+</html>

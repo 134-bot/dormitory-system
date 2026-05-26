@@ -86,6 +86,10 @@
             font-size: 14px;
         }
         .footer { text-align: center; font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 20px; }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
         @media (max-width: 480px) {
             body { padding: 12px; }
             .card { padding: 15px; }
@@ -99,15 +103,43 @@
             <p>读者端 · 比赛申报 · 评选申报·工作文件</p>
         </div>
 
-        <div class="card">
+                <!-- 登录提示卡片（未登录时显示） -->
+                <!-- 极简登录卡片 -->
+        <div id="loginHint" class="card" style="text-align: center;">
+            <h2>🏠 宿管部平台</h2>
+            <div class="form-group"><input type="text" id="loginUsernameSimple" placeholder="用户名" style="text-align: center;"></div>
+            <div class="form-group"><input type="password" id="loginPasswordSimple" placeholder="密码" style="text-align: center;"></div>
+            <button onclick="doLoginSimple()" style="margin-bottom: 10px;">登 录</button>
+            <p style="font-size: 13px; color: #666;">没有账号？<a href="#" onclick="showRegisterSimple()">立即注册</a></p>
+            <div id="loginErrorSimple" style="color: red; margin-top: 10px; font-size: 13px;"></div>
+        </div>
+
+        <!-- 极简注册卡片（初始隐藏） -->
+        <div id="registerHint" class="card" style="text-align: center; display: none;">
+            <h2>📝 注册账号</h2>
+            <div class="form-group"><input type="text" id="regUsernameSimple" placeholder="用户名" style="text-align: center;"></div>
+            <div class="form-group"><input type="password" id="regPasswordSimple" placeholder="密码" style="text-align: center;"></div>
+            <button onclick="doRegisterSimple()" style="margin-bottom: 10px;">注 册</button>
+            <p style="font-size: 13px; color: #666;"><a href="#" onclick="showLoginSimple()">返回登录</a></p>
+            <div id="registerErrorSimple" style="color: red; margin-top: 10px; font-size: 13px;"></div>
+        </div>
+
+        <div class="card notice-card" style="display: none;">
             <h2>📢 最新通知</h2>
             <ul class="notice-list" id="noticeList">
                 <li>加载中...</li>
             </ul>
         </div>
 
-        <div class="card">
+        <div class="card submit-card" style="display: none;">
             <h2>🏆 比赛作品&评选材料申报</h2>
+            <div class="info-box" style="background: #e8f0fe; border-left: 4px solid #2c5f2d; padding: 12px; margin-bottom: 15px; font-size: 13px; border-radius: 8px;">
+                <strong>📌 上传提示：</strong><br>
+               • 单个文件最大支持 <strong>500MB</strong><br>
+               • <strong>Word、Excel、PPT</strong> 文件建议小于 <strong>25MB</strong> 以便在线预览<br>
+               • <strong>PDF、图片、视频</strong> 可直接预览，无特殊限制<br>
+               • 超过限制的文件仍可上传，但预览效果可能不佳，建议下载后查看
+            </div>
             <form id="competitionForm">
                 <div class="form-group"><label>姓名 *</label><input type="text" id="studentName" required placeholder="请输入姓名"></div>
                 <div class="form-group"><label>学号 *</label><input type="text" id="studentId" required placeholder="请输入学号"></div>
@@ -139,6 +171,28 @@
         </div>
     </div>
 
+        <!-- 登录弹窗 -->
+    <div id="loginModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 300px; background: white; padding: 25px; border-radius: 20px; margin: auto;">
+            <h3 style="margin-bottom: 20px;">登录</h3>
+            <input type="text" id="loginUsername" placeholder="用户名" style="width:100%; margin-bottom:10px; padding:10px; border:1px solid #ddd; border-radius:10px;">
+            <input type="password" id="loginPassword" placeholder="密码" style="width:100%; margin-bottom:20px; padding:10px; border:1px solid #ddd; border-radius:10px;">
+            <button onclick="doLogin()" style="width:100%;">登录</button>
+            <button onclick="closeLoginModal()" style="width:100%; margin-top:10px; background:#8b7a6b;">取消</button>
+        </div>
+    </div>
+
+    <!-- 注册弹窗 -->
+    <div id="registerModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 300px; background: white; padding: 25px; border-radius: 20px; margin: auto;">
+            <h3 style="margin-bottom: 20px;">注册</h3>
+            <input type="text" id="regUsername" placeholder="用户名" style="width:100%; margin-bottom:10px; padding:10px; border:1px solid #ddd; border-radius:10px;">
+            <input type="password" id="regPassword" placeholder="密码" style="width:100%; margin-bottom:20px; padding:10px; border:1px solid #ddd; border-radius:10px;">
+            <button onclick="doRegister()" style="width:100%;">注册</button>
+            <button onclick="closeRegisterModal()" style="width:100%; margin-top:10px; background:#8b7a6b;">取消</button>
+        </div>
+    </div>
+
     <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
     
@@ -156,6 +210,315 @@
     window.supabase = supabase
     
     console.log('Supabase 初始化完成')
+
+        // ========== 用户认证 ==========
+    let currentUser = null
+
+        // ========== 实时通知监听 ==========
+    let notificationChannel = null
+
+    function setupNotificationListener(userId) {
+        if (notificationChannel) {
+            notificationChannel.unsubscribe()
+        }
+        
+        notificationChannel = supabase
+            .channel('notifications_changes')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'notifications',
+                    filter: `user_id=eq.${userId}`
+                },
+                (payload) => {
+                    console.log('收到新通知:', payload.new)
+                    showNotification(payload.new)
+                    if (currentUser) loadMyWorks(currentUser.id)
+                }
+            )
+            .subscribe()
+    }
+    
+    function showNotification(notification) {
+        const toast = document.createElement('div')
+        const isApproved = notification.status === 'approved'
+        toast.style.cssText = `
+            position: fixed; bottom: 20px; right: 20px;
+            background: ${isApproved ? '#2c5f2d' : '#c0392b'};
+            color: white; padding: 15px 20px; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 10002; animation: slideInRight 0.3s ease;
+            max-width: 300px; cursor: pointer;
+        `
+        toast.innerHTML = `
+            <strong>${isApproved ? '✅ 审核通过' : '❌ 审核未通过'}</strong><br>
+            ${notification.message}<br>
+            <small>点击查看</small>
+        `
+        document.body.appendChild(toast)
+        toast.onclick = () => {
+            const myWorksCard = document.getElementById('myWorksCard')
+            if (myWorksCard) myWorksCard.scrollIntoView({ behavior: 'smooth' })
+            toast.remove()
+        }
+        setTimeout(() => {
+            if (toast.parentNode) toast.remove()
+        }, 5000)
+    }
+
+        // 检查登录状态
+    async function checkAuth() {
+        const userId = localStorage.getItem('userId')
+        if (userId) {
+            const { data } = await supabase.from('users').select('*').eq('id', parseInt(userId)).single()
+            if (data) {
+                currentUser = data
+                // 隐藏登录卡片，显示工作台内容
+                const loginHint = document.getElementById('loginHint')
+                if (loginHint) loginHint.style.display = 'none'
+                const registerHint = document.getElementById('registerHint')
+                if (registerHint) registerHint.style.display = 'none'
+                document.querySelectorAll('.notice-card, .submit-card').forEach(el => {
+                    el.style.display = 'block'
+                })
+                loadMyWorks(currentUser.id)
+                setupNotificationListener(currentUser.id)
+                return
+            }
+        }
+        currentUser = null
+        // 显示登录卡片，隐藏工作台内容
+        const loginHint = document.getElementById('loginHint')
+        if (loginHint) loginHint.style.display = 'block'
+        document.querySelectorAll('.notice-card, .submit-card').forEach(el => {
+            el.style.display = 'none'
+        })
+        const myWorksDiv = document.getElementById('myWorksList')
+        if (myWorksDiv) myWorksDiv.innerHTML = '<p>请登录后提交作品</p>'
+    }
+
+    // 登录
+    window.doLogin = async function() {
+        const username = document.getElementById('loginUsername').value
+        const password = document.getElementById('loginPassword').value
+        
+        const { data } = await supabase
+            .from('users')
+            .select('*')
+            .eq('username', username)
+            .eq('password', password)
+            .single()
+        
+        if (data) {
+            currentUser = data
+            localStorage.setItem('userId', data.id)
+            alert('登录成功！')
+            closeLoginModal()
+            checkAuth()
+        } else {
+            alert('用户名或密码错误')
+        }
+    }
+
+    // 注册
+    window.doRegister = async function() {
+        const username = document.getElementById('regUsername').value
+        const password = document.getElementById('regPassword').value
+        
+        if (!username || !password) {
+            alert('请填写用户名和密码')
+            return
+        }
+        
+        const { data: existing } = await supabase
+            .from('users')
+            .select('id')
+            .eq('username', username)
+            .single()
+        
+        if (existing) {
+            alert('用户名已存在，请换一个')
+            return
+        }
+        
+        const { error } = await supabase.from('users').insert([{
+            username: username,
+            password: password
+        }])
+        
+        if (error) {
+            alert('注册失败：' + error.message)
+        } else {
+            alert('注册成功！请登录')
+            closeRegisterModal()
+        }
+    }
+
+    // 退出登录
+    window.logout = function() {
+        localStorage.removeItem('userId')
+        currentUser = null
+        checkAuth()
+    }
+
+    window.showLoginModal = function() { 
+        document.getElementById('loginModal').style.display = 'flex' 
+    }
+    window.closeLoginModal = function() { 
+        document.getElementById('loginModal').style.display = 'none' 
+    }
+    window.showRegisterModal = function() { 
+        document.getElementById('registerModal').style.display = 'flex' 
+    }
+    window.closeRegisterModal = function() { 
+        document.getElementById('registerModal').style.display = 'none' 
+    }
+        // ========== 简化版登录/注册 ==========
+    window.doLoginSimple = async function() {
+        const username = document.getElementById('loginUsernameSimple').value
+        const password = document.getElementById('loginPasswordSimple').value
+        
+        if (!username || !password) {
+            document.getElementById('loginErrorSimple').innerText = '请输入用户名和密码'
+            return
+        }
+        
+        const { data } = await supabase
+            .from('users')
+            .select('*')
+            .eq('username', username)
+            .eq('password', password)
+            .single()
+        
+        if (data) {
+            currentUser = data
+            localStorage.setItem('userId', data.id)
+            document.getElementById('loginErrorSimple').innerText = ''
+            checkAuth()  // 登录成功后刷新界面
+        } else {
+            document.getElementById('loginErrorSimple').innerText = '用户名或密码错误'
+        }
+    }
+    window.doRegisterSimple = async function() {
+        const username = document.getElementById('regUsernameSimple').value
+        const password = document.getElementById('regPasswordSimple').value
+        
+        if (!username || !password) {
+            document.getElementById('registerErrorSimple').innerText = '请填写用户名和密码'
+            return
+        }
+        
+        const { data: existing } = await supabase
+            .from('users')
+            .select('id')
+            .eq('username', username)
+            .single()
+        
+        if (existing) {
+            document.getElementById('registerErrorSimple').innerText = '用户名已存在'
+            return
+        }
+        
+        const { error } = await supabase.from('users').insert([{
+            username: username,
+            password: password
+        }])
+        
+        if (error) {
+            document.getElementById('registerErrorSimple').innerText = '注册失败：' + error.message
+        } else {
+            document.getElementById('registerErrorSimple').innerText = ''
+            alert('注册成功！请登录')
+            showLoginSimple()
+        }
+    }
+
+    window.showRegisterSimple = function() {
+        document.getElementById('loginHint').style.display = 'none'
+        document.getElementById('registerHint').style.display = 'block'
+    }
+
+    window.showLoginSimple = function() {
+        document.getElementById('registerHint').style.display = 'none'
+        document.getElementById('loginHint').style.display = 'block'
+    }
+
+
+    // 加载我的作品
+    async function loadMyWorks(userId) {
+        if (!userId) return
+        
+        // 检查是否已有"我的作品"卡片，如果没有则创建
+        let myWorksCard = document.getElementById('myWorksCard')
+        if (!myWorksCard) {
+            const container = document.querySelector('.container')
+            const footer = document.querySelector('.footer')
+            const newCard = document.createElement('div')
+            newCard.id = 'myWorksCard'
+            newCard.className = 'card'
+            newCard.innerHTML = '<h2>📋 我的作品</h2><div id="myWorksList">加载中...</div>'
+            container.insertBefore(newCard, footer)
+        }
+        
+        const { data, error } = await supabase
+            .from('competition_works')
+            .select('*')
+            .eq('user_id', currentUser.id)
+            .neq('status', 'deleted_by_user')
+            .order('created_at', { ascending: false })
+        
+        const myWorksList = document.getElementById('myWorksList')
+        if (error || !data || data.length === 0) {
+            myWorksList.innerHTML = '<p style="text-align:center; color:#999;">暂无提交记录</p>'
+            return
+        }
+        
+        let html = '<table style="width:100%; font-size:13px;"><thead><tr><th>作品名称</th><th>分类</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead><tbody>'
+        for (let work of data) {
+            let statusText = work.status === 'pending' ? '⏳ 待审核' : (work.status === 'approved' ? '✅ 已通过' : '❌ 已拒绝')
+            let statusColor = work.status === 'pending' ? '#ffc107' : (work.status === 'approved' ? '#28a745' : '#dc3545')
+            const submitTime = new Date(work.created_at).toLocaleString()
+            html += `<tr>
+                <td style="padding:8px; border-bottom:1px solid #eee;">${work.work_name}</td>
+                <td style="padding:8px; border-bottom:1px solid #eee;">${work.category}</td>
+                <td style="padding:8px; border-bottom:1px solid #eee; color:${statusColor};">${statusText}</td>
+                <td style="padding:8px; border-bottom:1px solid #eee; font-size:12px;">${submitTime}</td>
+                <td style="padding:8px; border-bottom:1px solid #eee;">
+                    <button class="btn-sm" style="background:#dc3545; color:white; border:none; padding:4px 10px; border-radius:15px; cursor:pointer;" onclick="cancelWork(${work.id}, '${work.work_name}')">撤销</button>
+                </td>
+            </tr>`
+        }
+        html += '</tbody></table>'
+        myWorksList.innerHTML = html
+    }
+
+    // 撤销作品
+    window.cancelWork = async (workId, workName) => {
+        if (confirm(`确定要撤销作品「${workName}」吗？\n\n撤销后该作品将不再显示，且无法恢复！`)) {
+            const confirmInput = prompt('请再次确认，输入"确认撤销"以继续：')
+            if (confirmInput !== '确认撤销') {
+                alert('撤销操作已取消')
+                return
+            }
+            
+            const { error } = await supabase
+                .from('competition_works')
+                .update({ status: 'deleted_by_user' })
+                .eq('id', workId)
+            
+            if (error) {
+                alert('撤销失败：' + error.message)
+            } else {
+                alert(`✅ 作品「${workName}」已成功撤销`)
+                if (currentUser) loadMyWorks(currentUser.id)
+            }
+        }
+    }
+
+    // 在提交成功后刷新我的作品
+    // 找到原来的提交成功代码，在 msgDiv.textContent 后面添加 loadMyWorks(currentUser.id)
     
     async function loadNotices() {
         console.log('加载通知...')
@@ -237,7 +600,8 @@
                     category: document.getElementById('category').value,
                     file_url: fileUrl,
                     original_filename: file.name,
-                    status: 'pending'
+                    status: 'pending',
+                    user_id: currentUser ? currentUser.id : null
                 }])
             
             if (dbError) throw dbError
@@ -245,6 +609,7 @@
             msgDiv.textContent = '✅ 作品提交成功！等待审核'
             setTimeout(() => msgDiv.style.display = 'none', 3000)
             document.getElementById('competitionForm').reset()
+            if (currentUser) loadMyWorks(currentUser.id)
             
         } catch (error) {
             console.error('提交错误:', error)
@@ -256,6 +621,7 @@
     })
     
     loadNotices()
+    checkAuth()
 </script>
 </body>
 </html>

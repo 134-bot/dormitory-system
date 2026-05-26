@@ -415,7 +415,7 @@
         }
         
         async function loadWorks(status) {
-            let query = supabase.from('competition_works').select('*').order('created_at', { ascending: false })
+            let query = supabase.from('competition_works').select('*').neq('status', 'deleted_by_user').order('created_at', { ascending: false })
             if (status !== 'all') query = query.eq('status', status)
             const { data, error } = await query
             if (error) { console.error(error); return }
@@ -466,7 +466,7 @@
         
         async function loadWorksByCategory() {
             const category = document.getElementById('categoryFilter').value
-            let query = supabase.from('competition_works').select('*').order('created_at', { ascending: false })
+            let query = supabase.from('competition_works').select('*').neq('status', 'deleted_by_user').order('created_at', { ascending: false })
             if (category) query = query.eq('category', category)
             const { data, error } = await query
             if (error) return
@@ -542,26 +542,135 @@
             currentWorkId = null
         }
         
+                // 通过审核 + 发送通知
         window.approveWork = async (id) => {
+            // 先获取作品信息
+            const { data: work } = await supabase
+                .from('competition_works')
+                .select('work_name, user_id')
+                .eq('id', id)
+                .single()
+            
+            // 更新作品状态
             await supabase.from('competition_works').update({ status: 'approved' }).eq('id', id)
+            
+            // 发送通知给读者
+            if (work && work.user_id) {
+                await supabase.from('notifications').insert([{
+                    user_id: work.user_id,
+                    work_id: id,
+                    work_name: work.work_name,
+                    status: 'approved',
+                    message: `您的作品「${work.work_name}」已通过审核！`
+                }])
+            }
+            
             loadWorks('all')
         }
         
+        // 拒绝审核 + 发送通知
         window.rejectWork = async (id) => {
+            // 先获取作品信息
+            const { data: work } = await supabase
+                .from('competition_works')
+                .select('work_name, user_id')
+                .eq('id', id)
+                .single()
+            
+            // 更新作品状态
             await supabase.from('competition_works').update({ status: 'rejected' }).eq('id', id)
+            
+            // 发送通知给读者
+            if (work && work.user_id) {
+                await supabase.from('notifications').insert([{
+                    user_id: work.user_id,
+                    work_id: id,
+                    work_name: work.work_name,
+                    status: 'rejected',
+                    message: `您的作品「${work.work_name}」未通过审核，请联系管理员了解详情。`
+                }])
+            }
+            
             loadWorks('all')
         }
         
         window.viewWork = async (id) => {
-            const { data } = await supabase.from('competition_works').select('file_url').eq('id', id).single()
-            if (data && data.file_url) window.open(data.file_url, '_blank')
-            else alert('无文件链接')
+            const { data } = await supabase
+                .from('competition_works')
+                .select('file_url, original_filename')
+                .eq('id', id)
+                .single()
+    
+            if (!data || !data.file_url) {
+                alert('无文件链接')
+                return
+            }
+    
+            const fileUrl = data.file_url
+            const fileName = data.original_filename
+            const fileExt = fileName.split('.').pop().toLowerCase()
+    
+    // 创建预览弹窗
+            const modal = document.createElement('div')
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.9); z-index: 10001;
+                display: flex; justify-content: center; align-items: center;
+                flex-direction: column;
+    `
+    
+            let content = ''
+    
+    // 图片预览
+            if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExt)) {
+                content = `<img src="${fileUrl}" style="max-width: 90%; max-height: 80%; object-fit: contain;">`
+            }
+    // 视频预览
+            else if (['mp4', 'webm', 'ogg'].includes(fileExt)) {
+                content = `<video controls style="max-width: 90%; max-height: 80%;"><source src="${fileUrl}">您的浏览器不支持视频播放</video>`
+            }
+    // PDF 预览
+            else if (fileExt === 'pdf') {
+                content = `<iframe src="${fileUrl}" style="width: 90%; height: 90%; border: none;"></iframe>`
+            }
+    // Word/Excel/PPT 预览 - Google Docs 查看器
+            else if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(fileExt)) {
+                const encodedUrl = encodeURIComponent(fileUrl)
+                content = `<iframe src="https://docs.google.com/gview?url=${encodedUrl}&embedded=true" style="width: 90%; height: 90%; border: none;"></iframe>`
+            }
+    // 其他格式提示下载
+            else {
+                content = `
+                    <div style="background: white; padding: 30px; border-radius: 10px; text-align: center;">
+                        <p>该文件类型无法在线预览</p>
+                        <p>文件名：${fileName}</p>
+                        <button onclick="window.open('${fileUrl}', '_blank')" style="margin-top: 15px; padding: 8px 20px; background: #2c5f2d; color: white; border: none; border-radius: 5px; cursor: pointer;">下载文件</button>
+                    </div>
+        `
+            }
+    
+            modal.innerHTML = `
+                <div style="position: absolute; top: 20px; right: 30px;">
+                    <button id="closePreviewBtn" style="background: red; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;">✕ 关闭</button>
+                </div>
+                <div style="width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;">
+                    ${content}
+                </div>
+    `
+    
+            document.body.appendChild(modal)
+            document.getElementById('closePreviewBtn').onclick = () => modal.remove()
         }
         
         window.downloadWork = async (id) => {
-            const { data } = await supabase.from('competition_works').select('file_url, original_filename').eq('id', id).single()
-            if (data && data.file_url) window.open(data.file_url, '_blank')
-            else alert('无文件')
+            const { data } = await supabase
+                .from('competition_works')
+                .select('file_url, original_filename')
+                .eq('id', id).single()
+    
+            if (data && data.file_url) {
+                window.open(data.file_url, '_blank')  // 打开链接
+            }
         }
         
         window.downloadByCategory = async () => {
@@ -715,6 +824,7 @@ window.deleteAssessment = async (id) => {
                     .select('*')
                     .eq('category', category)
                     .eq('status', 'pending')
+                    .neq('status', 'deleted_by_user')
                     .order('created_at', { ascending: false })
             
                 if (error) return
